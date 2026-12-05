@@ -32,6 +32,9 @@ An ESP32 reads a PZEM-004T v3 energy module with a CT, shows live values on an O
 | OLED VCC / GND | ESP32 3V3 / GND |
 | OLED SDA / SCL | ESP32 GPIO21 / GPIO22 |
 
+
+![Block diagram](docs/images/diagram.jpg)
+
 The PZEM TX line is a 5 V signal. A 1 kOhm + 2 kOhm resistor divider before GPIO16 is recommended for permanent use.
 
 ### Safety
