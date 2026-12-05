@@ -1,0 +1,13 @@
+# secrets and local files
+secrets.h
+*.env
+.env
+# editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
+# build output
+build/
+*.bin
+*.elf
+.Rhistory

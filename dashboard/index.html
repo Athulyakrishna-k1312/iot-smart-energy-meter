@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--navy:#0f1f3d;--blue:#2f6fe0;--bg:#f3f6fb;--ink:#14213a;--mute:#66758c;--line:#dbe3ee;--ok:#2e9d57;--bad:#d6452f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,system-ui,sans-serif}
+.app{display:flex;min-height:100vh}
+aside{width:210px;flex-shrink:0;background:var(--navy);color:#c3cee0;padding:18px 12px;position:sticky;top:0;height:100vh}
+.brand{font-weight:800;color:#fff;font-size:17px;padding:4px 10px 18px}
+aside button{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;color:inherit;font:inherit;padding:10px 12px;border-radius:8px;cursor:pointer;text-align:left}
+aside button.on{background:var(--blue);color:#fff}
+.main{flex:1;min-width:0;padding:18px 22px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{margin:0;font-size:22px;font-weight:800}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:5px}
+.dot.off{background:#9aa6b6}
+select,input,.btn,.chip{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 11px}
+.btn,.chip{cursor:pointer}.btn.pri,.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:14px}
+.sum{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.sum b{display:block;font-size:24px;font-weight:800}.sum span{color:var(--mute);font-size:13px}
+.dev{border-radius:14px;padding:14px;border:1px solid var(--bd);background:var(--bg2)}
+.dev h3{margin:0;font-size:16px;display:flex;gap:10px;align-items:center}
+.dev h3 small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.ic{font-size:28px}
+.ed{margin-left:auto;border:1px solid var(--bd);background:#fff9;border-radius:8px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer;color:var(--ink)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:5px 10px;margin:12px 0 8px;font-size:14px}
+.kv span{color:var(--mute)}.kv b{text-align:right}
+.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.box h2{font-size:15px;margin:0 0 8px}
+.cv{position:relative;height:250px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.charts .box{margin:0}.charts .cv{height:210px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}.row input{flex:1;min-width:120px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.warn{background:#fff4e0;border:1px solid #f0cf94;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.err{background:#fde8e4;border-color:#f0b4a9}
+code{background:#eef2f8;padding:1px 5px;border-radius:4px;font-size:12px;word-break:break-all}
+.note{color:var(--mute);font-size:13px;margin:0 0 12px}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal .box{width:100%;max-width:400px;margin:0}
+.modal label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.modal input,.modal select{width:100%}
+.empty{color:var(--mute);padding:24px 4px}
+@media(max-width:900px){
+ aside{position:fixed;inset:auto 0 0 0;width:auto;height:auto;display:flex;padding:4px;z-index:5;box-shadow:0 -2px 10px #0003}
+ .brand{display:none}
+ aside button{flex:1;flex-direction:column;gap:1px;font-size:10.5px;padding:7px 2px;justify-content:center;text-align:center}
+ .main{padding:14px 12px 84px}
+ h1{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside id="nav"></aside>
+  <div class="main">
+    <div class="top">
+      <h1 id="title">Dashboard</h1>
+      <div class="tools">
+        <span><i class="dot" id="live"></i><span id="upd">Connecting</span></span>
+        <select id="range" aria-label="Time range">
+          <option value="3600">Last 1 hour</option>
+          <option value="86400" selected>Last 24 hours</option>
+          <option value="604800">Last 7 days</option>
+        </select>
+        <button class="btn" data-act="refresh">Refresh</button>
+      </div>
+    </div>
+    <div id="msg"></div>
+    <div id="view"></div>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s), enc = encodeURIComponent;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let DB = (localStorage.dburl2 || "https://YOUR-PROJECT-default-rtdb.REGION.firebasedatabase.app").replace(/\/$/, "");
+const NAV = [["dash","▦","Dashboard"],["devices","▣","Devices"],["history","◷","History"],["analytics","▥","Analytics"],["alerts","◔","Alerts"],["settings","⚙","Settings"]];
+const TYPES = {bulb:["💡","#fff6d6","#f0d77a"],fan:["🌀","#e4efff","#a9c8f5"],computer:["💻","#e3f5e7","#a5d9b2"],other:["🔌","#eceff4","#c9d1de"]};
+const COL = ["#e0a800","#2f6fe0","#2e9d57","#b8479b","#e0603a","#3aa6b9"];
+const MET = [["voltage","Voltage","V",1],["current","Current","A",3],["power","Power","W",1],["energy","Energy","kWh",3]];
+let devs = [], meta = {}, rows = {}, view = "dash", sel = null, range = 86400, charts = [], post = [], busy = false, adding = false, hasData = {};
+let TH = JSON.parse(localStorage.th || '{"pmax":1000,"vmin":200,"vmax":250}');
+
+const api = async (p, o) => { const r = await fetch(DB + p, o); if (!r.ok) throw new Error("Firebase error " + r.status + (r.status === 401 ? ": check the database rules" : "")); return r.json(); };
+const nm = id => { const m = meta[id]; return (typeof m === "string" ? m : m && m.name) || ""; };
+const num = id => devs.indexOf(id) + 1;
+const dn = id => nm(id) || (devs.length > 1 ? TL[ty(id)] + " " + num(id) : TL[ty(id)]);
+const TL = {bulb: "Bulb", fan: "Fan", computer: "Computer", other: "Appliance"};
+const ty = id => { const m = meta[id]; return (m && m.type && TYPES[m.type]) ? m.type : "bulb"; };
+const fi = r => fx(r.current, 3);
+const fx = (x, d) => (x == null || isNaN(x)) ? "–" : (+x).toFixed(d);
+const last = id => (rows[id] || []).slice(-1)[0];
+const online = l => l && Date.now() / 1000 - l.ts < Math.max(180, l.dur * 2.5);
+const midnight = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; };
+const inRange = id => (rows[id] || []).filter(r => r.ts >= Date.now() / 1000 - range);
+const wavg = (a, k) => { const w = a.filter(r => r[k] != null && !isNaN(r[k])), t = w.reduce((s, r) => s + r.dur, 0); return t ? w.reduce((s, r) => s + r[k] * r.dur, 0) / t : null; };
+const esum = a => a.reduce((s, r) => s + r.energy, 0);
+const today = id => { const a = (rows[id] || []).filter(r => r.ts > midnight()); return a.length ? esum(a) : null; };
+const thin = (a, n = 400) => { const s = Math.ceil(a.length / n); return a.filter((_, i) => i % s === 0); };
+const when = ts => new Date(ts * 1000).toLocaleString("en-IN", {day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true});
+
+// one Firebase window record -> dashboard row (current = measured avg_current; if missing, derived as P / (V x PF))
+const norm = r => { const v = +r.avg_voltage, p = +r.avg_power, pf = +r.pf; let c = null, est = false;
+  if (r.avg_current != null && !isNaN(+r.avg_current)) c = +r.avg_current;
+  else if (v > 0 && !isNaN(p)) { c = p / (v * (pf > 0 && pf <= 1 ? pf : 1)); est = true; }
+  return {ts: +r.ts, dur: +r.duration || 60, voltage: v, power: p, peak: +r.peak_power, pf: pf, energy: (r.energy_calc != null ? +r.energy_calc : +r.energy_pzem) || 0, current: c, est: est}; };
+const lastKey = "?orderBy=" + enc('"$key"');
+
+async function load() {
+  if (busy) return; busy = true;
+  try {
+    const top = await api("/.json?shallow=true");
+    const cand = Object.keys(top || {}).filter(k => !["devices", "test_readings", "readings"].includes(k));
+    const found = (await Promise.all(cand.map(async k => { const r = await api("/" + enc(k) + "/readings.json" + lastKey + "&limitToLast=1"); return r && Object.keys(r).length ? k : null; }))).filter(Boolean);
+    meta = (await api("/devices.json")) || {};
+    hasData = {}; found.forEach(k => hasData[k] = true);
+    devs = [...new Set([...found, ...Object.keys(meta)])].sort((a, b) => ((meta[a] && meta[a].added) || 0) - ((meta[b] && meta[b].added) || 0) || a.localeCompare(b));
+    devs.forEach(id => { if (!hasData[id]) rows[id] = []; });
+    const since = Math.min(midnight(), Date.now() / 1000 - range);
+    await Promise.all(found.map(async id => {
+      const r = await api("/" + enc(id) + "/readings.json" + lastKey + "&startAt=" + enc('"' + Math.floor(since) + '"') + "&limitToLast=6000");
+      rows[id] = Object.values(r || {}).filter(x => x && x.ts).map(norm).sort((a, b) => a.ts - b.ts);
+    }));
+    if (!sel || !devs.includes(sel)) sel = devs[0] || null;
+    $("#live").className = "dot"; $("#upd").textContent = "Live · " + new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+    $("#msg").innerHTML = "";
+    render();
+  } catch (e) {
+    $("#live").className = "dot off"; $("#upd").textContent = "Offline";
+    $("#msg").innerHTML = '<div class="warn err">' + esc(e.message) + "</div>";
+  }
+  busy = false;
+}
+
+function chart(id, sets, fill) {
+  post.push(() => charts.push(new Chart(document.getElementById(id), {type: "line", data: {datasets: sets.map((s, i) => ({...s, pointRadius: 0, borderWidth: 2, tension: .25, fill: fill && i === 0, backgroundColor: s.borderColor + "22"}))},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, parsing: false, interaction: {mode: "nearest", axis: "x", intersect: false},
+      plugins: {legend: {display: sets.length > 1, labels: {boxWidth: 10}}, tooltip: {callbacks: {title: i => when(i[0].parsed.x)}}},
+      scales: {x: {type: "linear", ticks: {maxTicksLimit: 6, callback: v => range > 86400 ? new Date(v * 1000).toLocaleDateString([], {day: "numeric", month: "short"}) : new Date(v * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}}}}})));
+}
+const pts = (a, k) => thin(a.filter(r => r[k] != null)).map(r => ({x: r.ts, y: +r[k]}));
+const chips = () => '<div class="chips">' + devs.map(id => `<button class="chip ${id === sel ? "on" : ""}" data-act="sel" data-id="${esc(id)}">${TYPES[ty(id)][0]} ${esc(dn(id))}</button>`).join("") + "</div>";
+const none = () => '<div class="empty">No readings found. The ESP32 uploads each window to <code>/&lt;meter id&gt;/readings/&lt;timestamp&gt;</code>. Check the database URL in Settings and wait for the first window to finish.</div>';
+
+const nextId = () => { let n = devs.length + 1; while (devs.includes("meter" + n)) n++; return "meter" + n; };
+const addBox = () => '<div class="chips"><button class="btn pri" data-act="add">+ Add device</button></div>' + (adding ? `<div class="modal"><div class="box"><h2>Add a device</h2>
+  <label for="nname">Name</label><input id="nname" placeholder="Bulb 2">
+  <label for="ntype">Type</label><select id="ntype">${Object.keys(TYPES).map(k => `<option value="${k}">${TL[k]}</option>`).join("")}</select>
+  <label for="nid">Device ID (must match METER_ID in the ESP32 sketch)</label><input id="nid" value="${nextId()}">
+  <div class="row" style="border:0;justify-content:flex-end;padding-bottom:0"><button class="btn" data-act="canceladd">Cancel</button><button class="btn pri" data-act="adddev">Add device</button></div></div></div>` : "");
+
+const slot = () => range <= 3600 ? [300, "5-minute"] : range <= 86400 ? [7200, "2-hour"] : [86400, "daily"];
+// group windows into time slots: weighted average for voltage, current and power, total for energy
+function buckets(a) {
+  const size = slot()[0], off = -new Date().getTimezoneOffset() * 60, m = new Map();
+  a.forEach(r => { const k = Math.floor((r.ts + off) / size) * size - off; if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+  return [...m.entries()].sort((x, y) => x[0] - y[0]).map(([k, x]) => ({k, v: wavg(x, "voltage"), i: wavg(x, "current"), p: wavg(x, "power"), e: esum(x)}));
+}
+function combo(id, a) {
+  const B = a.slice(-3).map(r => ({k: r.ts, v: r.voltage, i: r.current, p: r.power, e: r.energy}));
+  const lab = k => new Date(k * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+  const S = [["Voltage (V)", "yV", B.map(b => b.v), "#0b7a75", "left"], ["Current (A)", "yI", B.map(b => b.i), "#2f5fd0", "right"],
+             ["Power (W)", "yP", B.map(b => b.p), "#c77700", "left"], ["Energy (kWh)", "yE", B.map(b => b.e), "#7a3fb5", "right"]];
+  const scales = {x: {ticks: {maxRotation: 0, autoSkip: true, maxTicksLimit: 12}}};
+  S.forEach(x => scales[x[1]] = {type: "linear", beginAtZero: true, position: x[4], display: "auto", grid: {drawOnChartArea: x[1] === "yV"}, ticks: {color: x[3], maxTicksLimit: 5, font: {size: 10}}, title: {display: innerWidth > 600, text: x[0], color: x[3]}});
+  post.push(() => charts.push(new Chart(document.getElementById(id), {type: "bar", data: {labels: B.map(b => lab(b.k)), datasets: S.map(x => ({label: x[0], yAxisID: x[1], data: x[2], backgroundColor: x[3], borderRadius: 2}))},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: "index", intersect: false},
+      plugins: {legend: {labels: {boxWidth: 10}}, tooltip: {callbacks: {title: i => "Reading at " + when(B[i[0].dataIndex].k)}}}, scales}})));
+}
+
+const V = {
+  dash() {
+    if (!devs.length) return none();
+    const st = id => { const x = inRange(id); return {v: wavg(x, "voltage"), i: wavg(x, "current"), p: wavg(x, "power"), pk: x.length ? Math.max(...x.map(r => r.peak || 0)) : null, e: x.length ? esum(x) : null}; };
+    const S = devs.map(st).filter(x => x.v != null);
+    const tot = k => S.reduce((t, x) => t + (x[k] || 0), 0);
+    const rl = $("#range").selectedOptions[0].text.toLowerCase();
+    const L = devs.map(last).filter(Boolean), nowT = k => L.reduce((t, r) => t + (r[k] || 0), 0);
+    let h = `<p class="note">Voltage, current and power show the latest measured reading of each device. Peak power and energy used cover the ${rl}.</p>
+      <div class="grid">
+      <div class="sum"><span>Power now (all devices)</span><b>${L.length ? fx(nowT("power"), 1) : "–"} W</b></div>
+      <div class="sum"><span>Current now (all devices)</span><b>${L.length ? fx(nowT("current"), 3) : "–"} A</b></div>
+      <div class="sum"><span>Voltage now</span><b>${L.length ? fx(nowT("voltage") / L.length, 1) : "–"} V</b></div>
+      <div class="sum"><span>Peak power (${rl})</span><b>${S.length ? fx(Math.max(...S.map(x => x.pk || 0)), 1) : "–"} W</b></div>
+      <div class="sum"><span>Energy used (${rl})</span><b>${S.length ? fx(tot("e"), 3) : "–"} kWh</b></div></div><div class="grid">`;
+    devs.forEach(id => {
+      const l = last(id) || {}, t = TYPES[ty(id)], on = online(l), x = st(id);
+      h += `<div class="dev" style="--bg2:${t[1]};--bd:${t[2]}"><h3><span class="ic">${t[0]}</span><span>${esc(dn(id))}</span><button class="ed" data-act="rename" data-id="${esc(id)}" title="Rename" aria-label="Rename ${esc(dn(id))}">✎ Rename</button></h3>
+        <div class="kv"><span>Voltage</span><b>${fx(l.voltage, 1)} V</b><span>Current</span><b>${l.est ? "≈ " : ""}${fx(l.current, 3)} A</b><span>Power</span><b>${fx(l.power, 1)} W</b><span>Power factor</span><b>${fx(l.pf, 2)}</b><span>Peak power (${rl})</span><b>${fx(x.pk, 1)} W</b><span>Energy used (${rl})</span><b>${fx(x.e, 3)} kWh</b></div>
+        <small><i class="dot ${on ? "" : "off"}"></i>${on ? "Online" : "Offline"}${l.ts ? " · last reading " + when(l.ts) : " · no readings yet"}</small></div>`;
+    });
+    h += '</div>';
+    h += chips() + `<div class="box"><h2>${esc(dn(sel))}: voltage, current, power and energy <small style="color:var(--mute);font-weight:400">(latest 3 readings)</small></h2><div class="cv" style="height:320px"><canvas id="c2"></canvas></div></div>`;
+    combo("c2", rows[sel] || []);
+    return h;
+  },
+  devices() {
+    if (!devs.length) return addBox() + none();
+    return addBox() + '<div class="box">' + devs.map(id => `<div class="row"><code>ID: ${esc(id)}</code>
+      <input data-n="${esc(id)}" value="${esc(nm(id))}" placeholder="Name, for example Bulb">
+      <select data-t="${esc(id)}">${Object.keys(TYPES).map(k => `<option value="${k}" ${k === ty(id) ? "selected" : ""}>${k[0].toUpperCase() + k.slice(1)}</option>`).join("")}</select>
+      <button class="btn pri" data-act="save" data-id="${esc(id)}">Save</button>${hasData[id] ? "" : `<button class="btn" data-act="remove" data-id="${esc(id)}">Remove</button>`}</div>`).join("") + "</div>";
+  },
+  history() {
+    if (!devs.length) return none();
+    const a = inRange(sel);
+    return chips() + `<div class="box"><div class="row" style="border:0;padding-top:0"><h2 style="margin:0;flex:1">${esc(dn(sel))}: ${a.length} windows</h2><button class="btn" data-act="csv">Download CSV</button></div>
+      <div class="scroll"><table><tr><th>Window end</th><th>Avg V</th><th>Avg I (A)</th><th>Avg P (W)</th><th>Peak P (W)</th><th>PF</th><th>Energy (kWh)</th></tr>` +
+      a.slice(-100).reverse().map(r => `<tr><td>${when(r.ts)}</td><td>${fx(r.voltage, 1)}</td><td>${fi(r)}</td><td>${fx(r.power, 1)}</td><td>${fx(r.peak, 1)}</td><td>${fx(r.pf, 2)}</td><td>${fx(r.energy, 4)}</td></tr>`).join("") + "</table></div></div>";
+  },
+  analytics() {
+    if (!devs.length) return none();
+    const a = inRange(sel);
+    const cards = [["Average voltage", fx(wavg(a, "voltage"), 1) + " V"], ["Average current", fx(wavg(a, "current"), 3) + " A"], ["Average power", fx(wavg(a, "power"), 1) + " W"],
+      ["Peak power", fx(a.length ? Math.max(...a.map(r => r.peak || 0)) : null, 1) + " W"], ["Energy used", fx(a.length ? esum(a) : null, 3) + " kWh"], ["Average power factor", fx(wavg(a, "pf"), 2)]];
+    let h = chips() + '<div class="grid">' + cards.map(c => `<div class="sum"><span>${c[0]}</span><b>${c[1]}</b></div>`).join("") +
+      `<div class="sum"><span>Last reading</span><b style="font-size:16px">${a.length ? when(a[a.length - 1].ts) : "–"}</b></div></div><div class="charts">`;
+    const cc = ["#0b7a75", "#2f5fd0", "#c77700", "#7a3fb5"], ti = ["Voltage (V)", "Current (A)", "Power (W): average and peak", "Energy used (kWh), cumulative"];
+    let run = 0; const cum = thin(a.map(r => ({x: r.ts, y: (run += r.energy)})));
+    ti.forEach((t, i) => {
+      h += `<div class="box"><h2>${t}</h2><div class="cv"><canvas id="a${i}"></canvas></div></div>`;
+      const sets = i === 3 ? [{label: "Energy", borderColor: cc[i], data: cum}] : [{label: "Average", borderColor: cc[i], data: pts(a, MET[i][0])}];
+      if (i === 2) sets.push({label: "Peak", borderColor: "#d6452f", borderDash: [5, 4], data: pts(a, "peak")});
+      chart("a" + i, sets, true);
+    });
+    return h + "</div>";
+  },
+  alerts() {
+    const ev = [];
+    devs.forEach(id => inRange(id).forEach(r => {
+      if (r.voltage < TH.vmin || r.voltage > TH.vmax) ev.push([r.ts, id, "Voltage " + fx(r.voltage, 1) + " V is outside " + TH.vmin + " to " + TH.vmax + " V"]);
+      if (r.peak > TH.pmax) ev.push([r.ts, id, "Peak power " + fx(r.peak, 1) + " W is above " + TH.pmax + " W"]);
+    }));
+    ev.sort((a, b) => b[0] - a[0]);
+    const off = devs.filter(id => !online(last(id)));
+    return `<div class="box"><h2>Alert limits</h2><div class="row" style="border:0">
+      <label>Max power (W) <input id="pmax" type="number" value="${TH.pmax}" style="width:100px"></label>
+      <label>Min voltage <input id="vmin" type="number" value="${TH.vmin}" style="width:90px"></label>
+      <label>Max voltage <input id="vmax" type="number" value="${TH.vmax}" style="width:90px"></label>
+      <button class="btn pri" data-act="saveth">Save limits</button></div></div>
+      <div class="box"><h2>Alerts in the selected range</h2>` +
+      off.map(id => `<div class="row"><i class="dot off"></i><b>${esc(dn(id))}</b> is offline</div>`).join("") +
+      (ev.slice(0, 40).map(e => `<div class="row"><i class="dot" style="background:var(--bad)"></i><b>${esc(dn(e[1]))}</b> ${esc(e[2])}<small style="color:var(--mute)">${when(e[0])}</small></div>`).join("") ||
+        (off.length ? "" : '<div class="empty">No abnormal readings in this range.</div>')) + "</div>";
+  },
+  settings() {
+    return `<div class="box"><h2>Realtime Database URL</h2><div class="row" style="border:0"><input id="db" value="${esc(DB)}">
+      <button class="btn pri" data-act="savedb">Save</button></div><p style="color:var(--mute);font-size:13px">Saved in this browser only. Readings come from <code>/&lt;meter id&gt;/readings</code> and names from <code>/devices</code>. Current is the measured average current uploaded by the ESP32 (avg_current). Windows without it show a dash.</p></div>`;
+  }
+};
+const TITLES = Object.fromEntries(NAV.map(n => [n[0], n[2]]));
+
+function render() {
+  if (document.activeElement && (document.activeElement.tagName === "INPUT" || (adding && $("#view").contains(document.activeElement)))) return;
+  charts.forEach(c => c.destroy()); charts = []; post = [];
+  $("#nav").innerHTML = '<div class="brand">Energy Monitor</div>' + NAV.map(n => `<button class="${n[0] === view ? "on" : ""}" data-act="nav" data-v="${n[0]}"><span>${n[1]}</span>${n[2]}</button>`).join("");
+  $("#title").textContent = TITLES[view];
+  $("#view").innerHTML = V[view]();
+  post.forEach(f => f());
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const a = b.dataset.act, id = b.dataset.id;
+  if (a === "nav") { view = b.dataset.v; render(); }
+  else if (a === "sel") { sel = id; render(); }
+  else if (a === "refresh") load();
+  else if (a === "rename") {
+    const n = prompt("Rename this device:", nm(id) || dn(id)); if (n === null) return;
+    try { await api("/devices/" + enc(id) + ".json", {method: "PUT", body: JSON.stringify({name: n.trim(), type: ty(id), ...(meta[id] && meta[id].added ? {added: meta[id].added} : {})})}); load(); }
+    catch (x) { $("#msg").innerHTML = '<div class="warn err">' + esc(x.message) + "</div>"; }
+  }
+  else if (a === "add") { adding = true; render(); }
+  else if (a === "canceladd") { adding = false; render(); }
+  else if (a === "adddev") {
+    const nid = $("#nid").value.trim();
+    if (!/^[A-Za-z0-9_-]+$/.test(nid)) { $("#msg").innerHTML = '<div class="warn err">Device ID can only use letters, numbers, - and _.</div>'; return; }
+    if (devs.includes(nid)) { $("#msg").innerHTML = '<div class="warn err">That device ID already exists.</div>'; return; }
+    try { await api("/devices/" + enc(nid) + ".json", {method: "PUT", body: JSON.stringify({name: $("#nname").value.trim(), type: $("#ntype").value, added: Date.now()})}); adding = false; document.activeElement.blur(); load(); }
+    catch (x) { $("#msg").innerHTML = '<div class="warn err">' + esc(x.message) + "</div>"; }
+  }
+  else if (a === "remove") { if (confirm("Remove this device from the dashboard? Its readings are kept in Firebase.")) { try { await api("/devices/" + enc(id) + ".json", {method: "DELETE"}); load(); } catch (x) { $("#msg").innerHTML = '<div class="warn err">' + esc(x.message) + "</div>"; } } }
+  else if (a === "save") {
+    const name = document.querySelector(`[data-n="${CSS.escape(id)}"]`).value.trim(), type = document.querySelector(`[data-t="${CSS.escape(id)}"]`).value;
+    try { await api("/devices/" + enc(id) + ".json", {method: "PUT", body: JSON.stringify({name, type, ...(meta[id] && meta[id].added ? {added: meta[id].added} : {})})}); document.activeElement.blur(); load(); } catch (x) { $("#msg").innerHTML = '<div class="warn err">' + esc(x.message) + "</div>"; }
+  } else if (a === "saveth") { TH = {pmax: +$("#pmax").value, vmin: +$("#vmin").value, vmax: +$("#vmax").value}; localStorage.th = JSON.stringify(TH); document.activeElement.blur(); render(); }
+  else if (a === "savedb") { localStorage.dburl2 = $("#db").value.trim(); DB = localStorage.dburl2.replace(/\/$/, ""); document.activeElement.blur(); load(); }
+  else if (a === "csv") {
+    const csv = "window_end,avg_voltage,avg_current,avg_power,peak_power,pf,energy_kwh\n" + inRange(sel).map(r => [new Date(r.ts * 1000).toISOString(), r.voltage, r.current == null ? "" : r.current.toFixed(3), r.power, r.peak, r.pf, r.energy].join(",")).join("\n");
+    const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"})); l.download = sel + ".csv"; l.click();
+  }
+});
+$("#range").onchange = e => { range = +e.target.value; load(); };
+render(); load(); setInterval(load, 10000);
+</script>
+</body>
+</html>
